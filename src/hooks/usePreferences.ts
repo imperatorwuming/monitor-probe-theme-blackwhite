@@ -1,0 +1,243 @@
+import { notifyPaletteChanged } from "@/utils/palette";
+import { useCallback, useEffect, useSyncExternalStore } from "react";
+import { useThemeSettings } from "@/hooks/useThemeSettings";
+import { subscribeMediaQuery } from "@/utils/mediaQuery";
+import { isAppearance, isCupertinoAppearance, isDarkAppearance, isDenseCardAppearance, usesCupertinoLayout, type Appearance } from "@/utils/themeSettings";
+
+type ResolvedAppearance = "light" | "dark";
+const APPEARANCE_STORAGE_KEY = "blackwhite:appearance";
+const APPEARANCE_DEFAULT_STORAGE_KEY = "blackwhite:appearance-default";
+const SYSTEM_DARK_QUERY = "(prefers-color-scheme: dark)";
+
+interface PrefsState {
+  appearance: Appearance;
+  resolvedAppearance: ResolvedAppearance;
+}
+
+const DEFAULTS: PrefsState = {
+  appearance: "system",
+  resolvedAppearance: "dark",
+};
+
+let themeFlipTimer: number | null = null;
+let hasExplicitAppearancePreference = false;
+let systemAppearanceMediaQuery: MediaQueryList | null = null;
+
+function getSystemAppearanceMediaQuery() {
+  if (typeof window === "undefined" || !window.matchMedia) return null;
+  systemAppearanceMediaQuery ??= window.matchMedia(SYSTEM_DARK_QUERY);
+  return systemAppearanceMediaQuery;
+}
+
+function resolveAppearance(a: Appearance): ResolvedAppearance {
+  if (a === "system") {
+    return getSystemAppearanceMediaQuery()?.matches ? "dark" : "light";
+  }
+  return isDarkAppearance(a) ? "dark" : "light";
+}
+
+function parseStoredAppearance(raw: string | null): Appearance | null {
+  if (raw == null) {
+    return null;
+  }
+
+  if (isAppearance(raw)) {
+    return raw;
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+    return isAppearance(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function readStorageItem(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorageItem(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // 持久化存储不可用时，保留内存里的 preference。
+  }
+}
+
+function readStoredAppearance() {
+  const parsed = parseStoredAppearance(readStorageItem(APPEARANCE_STORAGE_KEY));
+  const fallback =
+    parseStoredAppearance(readStorageItem(APPEARANCE_DEFAULT_STORAGE_KEY)) ??
+    DEFAULTS.appearance;
+  return {
+    appearance: parsed ?? fallback,
+    hasExplicitPreference: parsed != null,
+  };
+}
+
+function persistAppearance(value: Appearance) {
+  // 存成 JSON 字符串，以兼容会解析这个 key 的旧主题包。
+  writeStorageItem(APPEARANCE_STORAGE_KEY, JSON.stringify(value));
+}
+
+let lastPersistedDefault: Appearance | null = null;
+function persistDefaultAppearance(value: Appearance) {
+  if (lastPersistedDefault === value) return;
+  lastPersistedDefault = value;
+  writeStorageItem(APPEARANCE_DEFAULT_STORAGE_KEY, JSON.stringify(value));
+}
+
+const listeners = new Set<() => void>();
+let snapshot: PrefsState = { ...DEFAULTS };
+
+function emit() {
+  for (const l of listeners) l();
+}
+
+function markThemeFlip() {
+  const root = document.documentElement;
+  root.classList.add("theme-flip");
+  if (themeFlipTimer != null) {
+    window.clearTimeout(themeFlipTimer);
+  }
+  themeFlipTimer = window.setTimeout(() => {
+    root.classList.remove("theme-flip");
+    themeFlipTimer = null;
+  }, 140);
+}
+
+function applyAppearance(appearance: Appearance, resolvedAppearance: ResolvedAppearance) {
+  const root = document.documentElement;
+  const previous = `${root.dataset.appearance}:${root.dataset.themeStyle}`;
+  root.dataset.appearance = resolvedAppearance;
+  root.dataset.themeStyle = isDenseCardAppearance(appearance) || appearance === "luminous" || appearance === "aurora"
+    ? appearance
+    : isCupertinoAppearance(appearance) ? "cupertino" : "default";
+  root.dataset.layoutStyle = usesCupertinoLayout(appearance) ? "cupertino" : root.dataset.themeStyle;
+  root.style.colorScheme = resolvedAppearance;
+  if (previous !== `${root.dataset.appearance}:${root.dataset.themeStyle}`) notifyPaletteChanged();
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (meta) {
+    meta.content = appearance === "crystal-dark" ? "#0b111c"
+      : appearance === "crystal-light" ? "#edf3fc"
+      : appearance === "cupertino-dark" ? "#141416"
+      : appearance === "luminous" ? "#eaf3ff"
+      : resolvedAppearance === "dark" ? "#000000" : "#F5F5F7";
+  }
+}
+
+function commit(next: Partial<PrefsState>) {
+  const merged: PrefsState = { ...snapshot, ...next };
+  if (next.appearance) {
+    merged.resolvedAppearance = resolveAppearance(merged.appearance);
+  }
+  if (
+    snapshot.resolvedAppearance === merged.resolvedAppearance &&
+    snapshot.appearance === merged.appearance
+  ) return;
+  markThemeFlip();
+  snapshot = merged;
+  applyAppearance(merged.appearance, merged.resolvedAppearance);
+  emit();
+}
+
+// "system" 模式下，根据 OS 偏好重新解析。用具名函数（而非内联闭包），
+// 这样下面的 listener 才能被移除。
+function refreshSystemAppearance() {
+  if (snapshot.appearance === "system") {
+    commit({ appearance: "system" });
+  }
+}
+
+function handleVisibilityChange() {
+  if (!document.hidden) refreshSystemAppearance();
+}
+
+let systemListenersAttached = false;
+let mediaUnsubscribe: (() => void) | null = null;
+
+function ensureSystemListeners() {
+  if (systemListenersAttached || typeof window === "undefined") return;
+  systemListenersAttached = true;
+  const mediaQuery = getSystemAppearanceMediaQuery();
+  if (mediaQuery) {
+    mediaUnsubscribe = subscribeMediaQuery(mediaQuery, refreshSystemAppearance);
+  }
+  window.addEventListener("focus", refreshSystemAppearance);
+  document.addEventListener("visibilitychange", handleVisibilityChange);
+}
+
+function clearSystemListeners() {
+  if (!systemListenersAttached || typeof window === "undefined") return;
+  systemListenersAttached = false;
+  mediaUnsubscribe?.();
+  mediaUnsubscribe = null;
+  window.removeEventListener("focus", refreshSystemAppearance);
+  document.removeEventListener("visibilitychange", handleVisibilityChange);
+}
+
+// 在模块加载时（React 渲染之前）初始化，让持久化的 appearance 在首帧之前就落到
+// <html> 上（避免闪烁），且这些都不在 render 阶段运行。系统偏好的 listener 由第一个
+// 订阅者懒加载（最后一个订阅者注销时拆除），不会泄漏到整个页面生命周期。服务端默认值
+//（在没有显式偏好时）由 usePreferences 的 effect 单独应用，它从共享的 React Query
+// ["public"] 缓存里读取，而不是在这里重复发一次请求。
+function initializeAppearance() {
+  const stored = readStoredAppearance();
+  hasExplicitAppearancePreference = stored.hasExplicitPreference;
+  if (stored.hasExplicitPreference) {
+    persistAppearance(stored.appearance);
+  }
+  snapshot = {
+    appearance: stored.appearance,
+    resolvedAppearance: resolveAppearance(stored.appearance),
+  };
+  applyAppearance(snapshot.appearance, snapshot.resolvedAppearance);
+}
+
+if (typeof window !== "undefined" && typeof document !== "undefined") {
+  initializeAppearance();
+}
+
+function subscribe(l: () => void) {
+  const wasEmpty = listeners.size === 0;
+  listeners.add(l);
+  if (wasEmpty) ensureSystemListeners();
+  return () => {
+    listeners.delete(l);
+    if (listeners.size === 0) clearSystemListeners();
+  };
+}
+
+function getSnapshot() {
+  return snapshot;
+}
+
+export function usePreferences() {
+  const state = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const themeSettings = useThemeSettings();
+
+  useEffect(() => {
+    if (!themeSettings.isReady) return;
+    if (hasExplicitAppearancePreference) return;
+    const defaultAppearance = themeSettings.defaultAppearance;
+    persistDefaultAppearance(defaultAppearance);
+    commit({ appearance: defaultAppearance });
+  }, [themeSettings.defaultAppearance, themeSettings.isReady]);
+
+  const setAppearance = useCallback((a: Appearance) => {
+    hasExplicitAppearancePreference = true;
+    persistAppearance(a);
+    commit({ appearance: a });
+  }, []);
+
+  return {
+    appearance: state.appearance,
+    resolvedAppearance: state.resolvedAppearance,
+    setAppearance,
+  };
+}

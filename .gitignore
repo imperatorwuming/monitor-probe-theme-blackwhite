@@ -1,5 +1,9 @@
 .envrc
-.DS_Store
 node_modules/
 dist/
 release/
+*.tsbuildinfo
+.DS_Store
+__pycache__/
+*.pyc
+network-observatory/data/

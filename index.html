@@ -1,20 +1,123 @@
-<!doctype html>
-<html lang="zh-CN" data-appearance="system">
+<!DOCTYPE html>
+<html lang="zh-CN">
   <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="BlackWhite 极简探针状态页">
-    <meta name="color-scheme" content="light dark">
-    <link rel="icon" href="/favicon.svg">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <meta charset="UTF-8" />
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="keywords"
+      content="BlackWhite, BlackWhite, server monitor, real-time server status, server performance dashboard, monitoring tool" />
+    <meta name="theme-color" content="#000000" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="BlackWhite" />
+    <meta property="og:title" content="BlackWhite" />
+    <meta property="og:description" content="BlackWhite — server monitoring and asset management for Monitor Probe." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BlackWhite" />
+    <meta name="twitter:description" content="BlackWhite — server monitoring and asset management for Monitor Probe." />
     <title>BlackWhite</title>
+    <meta name="description" content="BlackWhite — server monitoring and asset management for Monitor Probe." />
+    <script>
+      // Preview documents must never read or write the outer site's preferences.
+      if (window.parent !== window && new URLSearchParams(location.search).get('blackwhite-preview') === '1') {
+        for (const name of ['localStorage', 'sessionStorage']) {
+          const values = new Map();
+          Object.defineProperty(window, name, { value: {
+            get length() { return values.size; },
+            key(index) { return Array.from(values.keys())[index] ?? null; },
+            getItem(key) { return values.get(String(key)) ?? null; },
+            setItem(key, value) { values.set(String(key), String(value)); },
+            removeItem(key) { values.delete(String(key)); },
+            clear() { values.clear(); }
+          } });
+        }
+      }
+    </script>
+    <script>
+      (() => {
+        const appearances = ["aurora", "system", "light", "dark", "luminous", "cupertino", "cupertino-dark", "cupertino-dense", "crystal-light", "crystal-dark"];
+        const parseAppearance = (value) => {
+          if (value == null) return null;
+          try {
+            const parsed = JSON.parse(value);
+            return appearances.includes(parsed) ? parsed : null;
+          } catch {
+            return appearances.includes(value) ? value : null;
+          }
+        };
+
+        let appearance = "system";
+        try {
+          const explicitAppearance = parseAppearance(localStorage.getItem("blackwhite:appearance"));
+          const cachedDefaultAppearance = parseAppearance(
+            localStorage.getItem("blackwhite:appearance-default"),
+          );
+          if (explicitAppearance != null) {
+            appearance = explicitAppearance;
+            localStorage.setItem("blackwhite:appearance", JSON.stringify(explicitAppearance));
+          } else if (cachedDefaultAppearance != null) {
+            appearance = cachedDefaultAppearance;
+            localStorage.setItem(
+              "blackwhite:appearance-default",
+              JSON.stringify(cachedDefaultAppearance),
+            );
+          }
+        } catch {
+          appearance = "system";
+        }
+        const resolved =
+          appearance === "system"
+            ? window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light"
+            : ["dark", "cupertino-dark", "crystal-dark"].includes(appearance) ? "dark" : "light";
+        document.documentElement.dataset.appearance = resolved;
+        const cupertino = appearance === "cupertino" || appearance === "cupertino-dark";
+        const dense = ["cupertino-dense", "crystal-light", "crystal-dark"].includes(appearance);
+        const themed = appearance === "aurora" || appearance === "luminous" || dense;
+        document.documentElement.dataset.themeStyle = cupertino ? "cupertino" : themed ? appearance : "default";
+        document.documentElement.dataset.layoutStyle = cupertino || dense || appearance === "aurora" ? "cupertino" : document.documentElement.dataset.themeStyle;
+        document.documentElement.style.colorScheme = resolved;
+        const meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.content = appearance === "crystal-dark" ? "#0b111c"
+          : appearance === "crystal-light" ? "#edf3fc"
+          : appearance === "cupertino-dark" ? "#141416"
+          : appearance === "luminous" ? "#eaf3ff"
+          : resolved === "dark" ? "#000000" : "#F5F5F7";
+
+        // Apply the cached custom background + card transparency before first
+        // paint so a refresh doesn't flash the solid theme before React mounts.
+        // Mirror of applyBackgroundCache() in src/utils/background.ts.
+        try {
+          const rawBg = localStorage.getItem("blackwhite:bg");
+          if (rawBg) {
+            const bg = JSON.parse(rawBg);
+            if (bg && bg.v === 1) {
+              const dark = resolved === "dark";
+              const desktop = dark ? bg.darkDesktop : bg.lightDesktop;
+              const mobile = (dark ? bg.darkMobile : bg.lightMobile) || desktop;
+              const style = document.documentElement.style;
+              style.setProperty("--bg-image-desktop", desktop || "none");
+              style.setProperty("--bg-image-mobile", mobile || "none");
+              style.setProperty("--bg-size", bg.size || "cover");
+              style.setProperty("--bg-position", bg.position || "center");
+              style.setProperty("--surface-alpha", bg.alpha || "100");
+              if (bg.blur) {
+                style.setProperty("--surface-blur", bg.blur);
+                document.documentElement.dataset.bgGlass = "true";
+              }
+              if (bg.scrim) style.setProperty("--bg-scrim", bg.scrim);
+            }
+          }
+        } catch {}
+      })();
+    </script>
   </head>
   <body>
-    <header class="masthead" id="masthead"></header>
-    <main class="workspace" id="workspace" aria-busy="true">
-      <p class="surface empty">正在读取节点状态…</p>
-    </main>
-    <footer class="page-footer">BlackWhite <span>·</span> Monitor Probe</footer>
-    <script type="module" src="/src/main.js"></script>
+    <div id="root" class="relative z-30"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -1,31 +1,111 @@
 {
   "name": "BlackWhite",
   "short": "blackwhite",
-  "description": "极简探针的节点工作台、延迟监控与离线报告",
-  "version": "1.0.1",
+  "description": "极简探针的节点监控、资产统计、延迟分析与报告工作台",
+  "version": "1.1.0",
   "author": "",
   "url": "https://github.com/imperatorwuming/monitor-probe-theme-blackwhite",
   "config": [
-    { "type": "title", "label": "外观" },
     {
-      "key": "appearance", "label": "默认配色", "type": "select", "default": "system",
+      "type": "title",
+      "label": "外观"
+    },
+    {
+      "key": "defaultAppearance",
+      "type": "select",
+      "label": "默认外观",
+      "default": "system",
       "options": [
-        { "value": "system", "label": "跟随系统" },
-        { "value": "light", "label": "浅色" },
-        { "value": "dark", "label": "深色" }
+        {
+          "value": "system",
+          "label": "跟随系统"
+        },
+        {
+          "value": "light",
+          "label": "浅色"
+        },
+        {
+          "value": "dark",
+          "label": "深色"
+        },
+        {
+          "value": "luminous",
+          "label": "光域未来"
+        },
+        {
+          "value": "cupertino",
+          "label": "原生 · Cupertino"
+        },
+        {
+          "value": "cupertino-dark",
+          "label": "原生 · 暗色"
+        },
+        {
+          "value": "aurora",
+          "label": "极光玻璃"
+        },
+        {
+          "value": "cupertino-dense",
+          "label": "原生 · 密集"
+        },
+        {
+          "value": "crystal-light",
+          "label": "晶透 · 亮色"
+        },
+        {
+          "value": "crystal-dark",
+          "label": "晶透 · 暗色"
+        }
       ]
     },
     {
-      "key": "layout", "label": "默认节点布局", "type": "select", "default": "cards",
-      "options": [
-        { "value": "cards", "label": "标准卡片" },
-        { "value": "compact", "label": "紧凑卡片" },
-        { "value": "table", "label": "列表" }
-      ]
+      "key": "displayTimeZone",
+      "type": "string",
+      "label": "主题显示时区",
+      "default": "system",
+      "help": "填写 system 或 IANA 时区，如 Asia/Shanghai。流量周期由 hub 计算。"
     },
-    { "key": "overview", "label": "显示全局资源汇总", "type": "boolean", "default": true },
-    { "key": "ping", "label": "显示延迟监控", "type": "boolean", "default": true },
-    { "key": "groups", "label": "显示节点分组", "type": "boolean", "default": true },
-    { "key": "exchange_rates", "type": "text", "label": "以人民币为基准的汇率", "default": "" }
+    {
+      "type": "title",
+      "label": "内容"
+    },
+    {
+      "key": "showHomeOverview",
+      "type": "boolean",
+      "label": "首页汇总",
+      "default": true
+    },
+    {
+      "key": "showPingChart",
+      "type": "boolean",
+      "label": "显示延迟监控",
+      "default": true
+    },
+    {
+      "key": "showGroupTabs",
+      "type": "boolean",
+      "label": "显示分组",
+      "default": true
+    },
+    {
+      "key": "enableAdminButton",
+      "type": "boolean",
+      "label": "显示管理入口",
+      "default": true
+    },
+    {
+      "key": "networkObservatory",
+      "type": "boolean",
+      "label": "接入 BlackWhite 网络观测",
+      "default": false,
+      "help": "仅在已部署网络观测服务并配置同源代理时开启。"
+    },
+    {
+      "key": "studio",
+      "type": "text",
+      "label": "BlackWhite 工作室 JSON",
+      "default": "",
+      "help": "站点公开配置，由主题内的 BlackWhite 工作室管理。请勿填入凭据或私有地址。"
+    }
   ]
 }
