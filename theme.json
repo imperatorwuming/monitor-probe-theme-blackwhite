@@ -1,0 +1,31 @@
+{
+  "name": "BlackWhite",
+  "short": "blackwhite",
+  "description": "极简探针的节点工作台、延迟监控与离线报告",
+  "version": "1.0.1",
+  "author": "",
+  "url": "https://github.com/imperatorwuming/monitor-probe-theme-blackwhite",
+  "config": [
+    { "type": "title", "label": "外观" },
+    {
+      "key": "appearance", "label": "默认配色", "type": "select", "default": "system",
+      "options": [
+        { "value": "system", "label": "跟随系统" },
+        { "value": "light", "label": "浅色" },
+        { "value": "dark", "label": "深色" }
+      ]
+    },
+    {
+      "key": "layout", "label": "默认节点布局", "type": "select", "default": "cards",
+      "options": [
+        { "value": "cards", "label": "标准卡片" },
+        { "value": "compact", "label": "紧凑卡片" },
+        { "value": "table", "label": "列表" }
+      ]
+    },
+    { "key": "overview", "label": "显示全局资源汇总", "type": "boolean", "default": true },
+    { "key": "ping", "label": "显示延迟监控", "type": "boolean", "default": true },
+    { "key": "groups", "label": "显示节点分组", "type": "boolean", "default": true },
+    { "key": "exchange_rates", "type": "text", "label": "以人民币为基准的汇率", "default": "" }
+  ]
+}

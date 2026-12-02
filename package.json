@@ -1,0 +1,23 @@
+{
+  "name": "monitor-probe-theme-blackwhite",
+  "version": "1.0.1",
+  "private": true,
+  "type": "module",
+  "description": "BlackWhite status dashboard for Monitor Probe",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "test": "node --test",
+    "package": "npm run build && node scripts/package.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/imperatorwuming/monitor-probe-theme-blackwhite.git"
+  },
+  "devDependencies": {
+    "vite": "^8.4.1"
+  }
+}
