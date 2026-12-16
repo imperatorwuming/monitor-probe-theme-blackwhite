@@ -13,7 +13,20 @@ export const MEDIA_SERVICES = {
   AmazonPrimeVideo: "Prime Video",
   Reddit: "Reddit",
   ChatGPT: "ChatGPT",
+  Claude: "Claude",
+  Gemini: "Gemini",
+  Meta: "Meta",
+  MetaAI: "Meta AI",
+  Spotify: "Spotify",
+  InstagramAudio: "IGAudio",
 } as const;
+export type MediaName = keyof typeof MEDIA_SERVICES;
+const country = z.string().regex(/^[A-Z]{2}$/);
+export const ipLocationSchema = z.object({ registered: country.optional(), used: country.optional() });
+export function ipLocationType(location?: z.infer<typeof ipLocationSchema>) {
+  if (!location?.registered || !location.used) return "未知";
+  return location.registered === location.used ? "原生IP" : "广播IP";
+}
 
 const ipType = z.enum(["isp", "line-isp", "hosting", "business", "education", "government", "banking",
   "organization", "military", "library", "cdn", "mobile-isp", "web-spider", "reserved", "other"]);
@@ -24,17 +37,38 @@ const ipRow = z.object({
   score: score.optional(),
 });
 const mediaFields = {
-  region: z.string().regex(/^[A-Z]{2}$/).optional(),
+  region: country.optional(),
   mode: z.enum(["native", "dns"]).optional(),
 };
-const mediaStates = ["unlocked", "blocked", "partial", "unsupported"] as const;
-const mediaNames = z.enum(["TikTok", "DisneyPlus", "Netflix", "Youtube", "AmazonPrimeVideo", "Reddit", "ChatGPT"]);
-const mediaRow = z.object({ ...mediaFields, status: z.enum(mediaStates) });
+const mediaStates = ["unlocked", "blocked", "partial", "unsupported", "region", "reachable", "challenge", "denied",
+  "region-supported", "api-reachable", "restricted", "conditional", "rate-limited", "unavailable", "failed", "unknown"] as const;
+const mediaNames = z.enum(Object.keys(MEDIA_SERVICES) as [MediaName, ...MediaName[]]);
+const mediaRule = z.enum([
+  "network", "timeout", "oversize", "dns-error", "family", "rate-limit", "server-error", "http-451",
+  "cf-header", "unexpected-http", "challenge-title", "forbidden", "no-signal", "geo-redirect", "geo-page",
+  "claude-login", "meta-app", "meta-challenge", "gemini-on", "gemini-off", "gemini-conflict", "gemini-app", "page-region",
+]);
+const mediaCheck = z.object({
+  ...mediaFields, status: z.enum(mediaStates),
+  httpStatus: z.number().int().min(100).max(599).optional(),
+  api: z.enum(["failed", "unconfirmed", "auth-required"]).optional(),
+  apiHttpStatus: z.number().int().min(100).max(599).optional(),
+  browser: z.enum(["restricted", "rate-limited", "challenge", "composer", "login", "unknown", "error", "timeout",
+    "low-memory", "missing", "no-family"]).optional(),
+  rule: mediaRule.optional(),
+  policy: z.enum(["supported", "unlisted", "workspace", "subregion"]).optional(),
+  regionSource: z.enum(["claude-trace", "page", "region-restriction"]).optional(),
+  policyDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+});
+const mediaRow = z.object({ ...mediaFields, status: z.enum(mediaStates), check: mediaCheck.optional() });
+export type MediaCheck = z.infer<typeof mediaCheck>;
+export type MediaRow = z.infer<typeof mediaRow>;
 export const dbIpScoreSchema = z.enum(["0", "50", "100"]);
-const mediaCheck = z.object({ ...mediaFields, status: z.enum([...mediaStates, "failed", "unknown"]) });
 export const mediaEvidenceSchema = z.partialRecord(mediaNames, z.object({
+  mihomoQuality: mediaCheck.optional(),
   ipQuality: mediaCheck.optional(),
   regionRestriction: mediaCheck.optional(),
+  service: mediaCheck.optional(),
 }));
 const snapshot = {
   at: z.string().datetime(),
@@ -44,7 +78,7 @@ export const ipProvidersSchema = z.partialRecord(z.enum(IP_PROVIDERS), ipRow);
 export const riskScoresSchema = z.partialRecord(z.enum(RISK_PROVIDERS), score);
 export const mediaServicesSchema = z.partialRecord(mediaNames, mediaRow);
 const ipSnapshot = z.object({ ...snapshot, providers: ipProvidersSchema, riskScores: riskScoresSchema.optional(),
-  ipMode: z.enum(["full", "lite"]).optional(), dbIpScore: dbIpScoreSchema.optional() });
+  ipMode: z.enum(["full", "lite"]).optional(), dbIpScore: dbIpScoreSchema.optional(), ipLocation: ipLocationSchema.optional() });
 const mediaSnapshot = z.object({ ...snapshot, services: mediaServicesSchema });
 
 export const diagnosticNodesSchema = z.record(z.string(), z.object({
@@ -69,10 +103,9 @@ export const ipKinds: Record<IpKind, string> = {
   banking: "银行", organization: "机构", military: "军事", library: "图书馆", cdn: "CDN",
   "mobile-isp": "移动网络", "web-spider": "网络爬虫", reserved: "保留", other: "其他",
 };
-export const mediaStatuses = { unlocked: "解锁", blocked: "屏蔽", partial: "部分解锁", unsupported: "不支持" } as const;
 export const dbIpRisk = { "0": "低风险", "50": "中风险", "100": "高风险" } as const;
 
-export function isYoutubeChina(service: keyof typeof MEDIA_SERVICES, row?: z.infer<typeof mediaCheck>, fallback?: z.infer<typeof mediaCheck>) {
+export function isYoutubeChina(service: keyof typeof MEDIA_SERVICES, row?: MediaCheck, fallback?: MediaCheck) {
   if (service !== "Youtube" || row?.status !== "blocked") return false;
   return row.region === "CN" || (!row.region && fallback?.status === "blocked" && fallback.region === "CN");
 }

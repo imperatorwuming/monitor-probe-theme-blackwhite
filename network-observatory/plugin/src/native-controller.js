@@ -492,7 +492,7 @@ function registerNativeController(ctx) {
                   "full-mtr",
                   "speed-intervals",
                   "http-speed", "public-speed", "tcp-quality", "tcpquality-full", "nodequality-full",
-                  ...(role === "node" ? DIAGNOSTICS : []),
+                  ...(role === "node" ? [...DIAGNOSTICS, "browser-check", "browser-ready"] : []),
                 ].includes(f),
               )
             : [],
@@ -609,6 +609,11 @@ function registerNativeController(ctx) {
           }
           j.startedAt = new Date().toISOString();
           task = { ...j };
+          // Read the administrator's current selection at dispatch, including scheduled jobs.
+          if (j.operation === "media-unlock" && w.key === "node:" + j.nodeUuid &&
+              s.workers[w.key]?.features?.includes("browser-check")) {
+            task.options = { ...j.options, aiReview: true, browserCheck: s.browserCheckNodes?.includes(j.nodeUuid) === true };
+          }
           if (
             j.options?.endpoint?.id &&
             s.reportSecrets?.[j.options.endpoint.id]

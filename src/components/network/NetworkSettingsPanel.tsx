@@ -8,10 +8,11 @@ import { MeasurementPointsPanel } from "./MeasurementPointsPanel";
 import { ReportResourcesPanel } from "./ReportResourcesPanel";
 import { ReportPlanPanel } from "./ReportPlanPanel";
 import { HomeDiagnosticsPublishPanel } from "./HomeDiagnosticsPublishPanel";
+import { BrowserCheckPanel } from "./BrowserCheckPanel";
 import type { DiagnosticSection } from "@/services/homeDiagnostics";
 import "@/styles/network-observatory.css";
 import "@/styles/network-reports.css";
-type Props = { panel: "routes" | "speeds" | "plans" | "agents" | "targets" | DiagnosticSection };
+type Props = { panel: "routes" | "speeds" | "plans" | "agents" | "targets" | "browser-check" | DiagnosticSection };
 export function NetworkSettingsPanel(props: Props) {
   const active = useStudioSectionActive("network");
   return active ? <ActivePanel {...props} /> : null;
@@ -54,5 +55,6 @@ function ActivePanel({ panel }: Props) {
     );
   if (panel === "routes") return <HomeRoutesPublishPanel catalog={catalog.data} />;
   if (panel === "speeds") return <HomeSpeedsPublishPanel catalog={catalog.data} />;
+  if (panel === "browser-check") return <BrowserCheckPanel catalog={catalog.data} />;
   return <HomeDiagnosticsPublishPanel section={panel} catalog={catalog.data} />;
 }

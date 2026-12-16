@@ -75,7 +75,7 @@ function registerReportController(ctx, native) {
       "full-mtr",
       "bgp-rpki",
       "speed-intervals",
-      "http-speed", "tcp-quality", "public-speed", "tcpquality-full", "nodequality-full", ...DIAGNOSTICS, "home-diagnostics", "home-diagnostic-display", "home-ip-capability", "home-ip-capability-default", "suite-history",
+      "http-speed", "tcp-quality", "public-speed", "tcpquality-full", "nodequality-full", ...DIAGNOSTICS, "home-diagnostics", "home-diagnostic-display", "home-ip-capability", "home-ip-capability-default", "suite-history", "browser-check",
     ],
     modules: MODULES,
     maxTargetsPerRound: 250,
@@ -661,6 +661,20 @@ function registerReportController(ctx, native) {
     native.save(s);
     ctx.respond(res, 200, { revision: s.revision });
   });
+  route("PUT", "/browser-check", (req, res, s) => {
+    const { revision, nodeUuids } = ctx.readBody(req);
+    if (revision !== s.revision) { ctx.respond(res, 409, { error: "配置已变化，请刷新后保存" }); return; }
+    const known = new Set(s.inventory.map(node => node.uuid));
+    if (!Array.isArray(nodeUuids) || nodeUuids.length > 2000 ||
+        nodeUuids.some(id => !known.has(id) || !UUID.test(id))) {
+      ctx.respond(res, 400, { error: "浏览器检测 VPS 范围无效" });
+      return;
+    }
+    s.browserCheckNodes = [...new Set(nodeUuids)];
+    s.revision++;
+    native.save(s);
+    ctx.respond(res, 200, { revision: s.revision });
+  });
   route("PUT", "/home-diagnostics", (req, res, s) => {
     const { revision, section, nodeUuids, display, ipCapabilityExpanded } = ctx.readBody(req);
     if (revision !== s.revision) { ctx.respond(res, 409, { error: "配置已变化，请刷新后保存" }); return; }
@@ -812,6 +826,11 @@ function registerReportController(ctx, native) {
       homeDiagnosticNodes: s.homeDiagnosticNodes || {},
       homeDiagnosticDisplay: s.homeDiagnosticDisplay || {},
       ipCapabilityExpanded: s.ipCapabilityExpanded !== false,
+      browserCheckNodes: s.browserCheckNodes || [],
+      browserCheckSupport: Object.fromEntries(s.inventory.flatMap(({ uuid }) => {
+        const features = s.workers["node:" + uuid]?.features;
+        return features?.includes("browser-check") ? [[uuid, features.includes("browser-ready")]] : [];
+      })),
       revision: s.revision,
       inventory: s.inventory,
       timezones: M.TIMEZONES,

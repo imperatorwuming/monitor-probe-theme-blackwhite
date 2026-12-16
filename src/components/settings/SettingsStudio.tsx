@@ -7,9 +7,9 @@ const sections = [
   { id: 'overview', title: '巡检与指标', description: '决定首页首先呈现哪些信号', keywords: '指标 评级 流量 带宽 在线 连接 TCP UDP 排序', panels: ['首页巡检', '小卡片显示项'] },
   { id: 'views', title: '节点与视图', description: '把节点组织成适合日常工作的视图', keywords: '节点 VPS 标签 分组 厂商 地区 用途 筛选', panels: ['VPS 标签与视图'] },
   { id: 'assets', title: '资产与成本', description: '设定成本统计的范围与计算方式', keywords: '汇率 费用 计费 价格 排除 资产 成本', panels: ['服务器花费'] },
-  { id: 'network', title: '网络观测', description: '统一管理首页信号、检测方案、探测器和目标端点', keywords: 'Ping 网络 延迟 丢包 任务 绑定 探测 IP质量 解锁', panels: ['主页延迟检测', '主页三网线路', '主页三网测速', '主页流量重置', '主页IP能力', '检测方案', '探测器与测量点', '目标端点'] },
+  { id: 'network', title: '网络观测', description: '统一管理首页信号、检测方案、探测器和目标端点', keywords: 'Ping 网络 延迟 丢包 任务 绑定 探测 IP质量 解锁 Chromium Claude Meta AI', panels: ['主页延迟检测', '主页三网线路', '主页三网测速', '主页流量重置', '主页IP能力', '浏览器深度检测', '检测方案', '探测器与测量点', '目标端点'] },
 ];
-const networkPanels = [['ping','主页延迟检测'],['routes','主页三网线路'],['speeds','主页三网测速'],['traffic-reset','主页流量重置'],['ip-capability','主页IP能力'],['plans','检测方案'],['agents','探测器与测量点'],['targets','目标端点']] as const;
+const networkPanels = [['ping','主页延迟检测'],['routes','主页三网线路'],['speeds','主页三网测速'],['traffic-reset','主页流量重置'],['ip-capability','主页IP能力'],['browser-check','浏览器深度检测'],['plans','检测方案'],['agents','探测器与测量点'],['targets','目标端点']] as const;
 
 function matchesSection(section: (typeof sections)[number], query: string) {
   return `${section.title} ${section.keywords} ${section.panels.join(' ')}`.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase());

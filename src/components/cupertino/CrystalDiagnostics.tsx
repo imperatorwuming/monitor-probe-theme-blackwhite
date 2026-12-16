@@ -1,9 +1,11 @@
 import { memo, useId, useState, type ComponentProps } from "react";
-import { ChevronDown } from "lucide-react";
+import { ArrowLeftRight, ChevronDown } from "lucide-react";
 import { NetworkSummary } from "@/components/aurora/AuroraNodeCard";
 import { useNodeMeta, useNodeMetrics } from "@/hooks/useNode";
 import { useHomeRoutes } from "@/hooks/useHomeRoutes";
-import { IP_PROVIDERS, MEDIA_SERVICES, RISK_PROVIDERS, dbIpRisk, ipKinds, isYoutubeChina, mediaStatuses, riskPresentation, riskValue, type HomeDiagnosticNode } from "@/services/homeDiagnostics";
+import { IP_PROVIDERS, MEDIA_SERVICES, RISK_PROVIDERS, dbIpRisk, ipKinds, ipLocationType, isYoutubeChina, riskPresentation, riskValue, type HomeDiagnosticNode } from "@/services/homeDiagnostics";
+import { mediaStatuses, mediaTooltip } from "@/services/mediaPresentation";
+import { regionLabel } from "@/utils/regionLabel";
 import { formatDisplayDateTime } from "@/utils/timeDisplay";
 
 const QUOTA_SEGMENTS = 35;
@@ -52,6 +54,24 @@ export const CrystalTrafficReset = memo(function CrystalTrafficReset({ uuid }: {
     </section>
   );
 });
+
+function IpIdentity({ snapshot }: { snapshot: NonNullable<HomeDiagnosticNode["ip-quality"]>[Family] }) {
+  const location = snapshot?.state === "failed" ? undefined : snapshot?.ipLocation;
+  const type = ipLocationType(location);
+  const source = snapshot?.ipMode === "lite" ? "IPinfo Lite" : "MaxMind";
+  return <>
+    <span className="crystal-ip-type" data-type={type}
+      title={type === "未知" ? "注册地或使用地缺失，无法判断 IP 类型" : source + " · 按注册地与使用地是否一致判断"}>
+      {type}
+    </span>
+    {([["注册", location?.registered], ["使用", location?.used]] as const).map(([label, code]) => (
+      <span className="crystal-ip-country" key={label} title={label + "地 · " + (code ? regionLabel(code) + " · " + source : "未知")}>
+        <span>{label}<span className="crystal-country-suffix">地</span></span>
+        <b>{code || "—"}</b>
+      </span>
+    ))}
+  </>;
+}
 
 function IpQuality({ snapshot, family, timeZone }: {
   snapshot: NonNullable<HomeDiagnosticNode["ip-quality"]>[Family]; family: Family; timeZone: string;
@@ -102,19 +122,33 @@ function MediaUnlock({ snapshot, family, timeZone }: {
   snapshot: NonNullable<HomeDiagnosticNode["media-unlock"]>[Family]; family: Family; timeZone: string;
 }) {
   const services = snapshot?.services;
+  const [showAI, setShowAI] = useState(false);
+  const both = Boolean(services?.Meta && services.MetaAI);
+  const meta = services?.Meta && !(both && showAI) ? "Meta" : "MetaAI";
   return (
     <section className="crystal-capability-unlock" aria-label="解锁"
       title={snapshot ? `解锁检测 ${formatDisplayDateTime(Date.parse(snapshot.at), timeZone)}` : undefined}>
       {snapshot?.state === "failed" ? <p className="crystal-diagnostic-empty">最近检测未取得解锁结果</p> : services ? (
         <ul className="crystal-unlock-list">
           {(Object.entries(MEDIA_SERVICES) as [keyof typeof MEDIA_SERVICES, string][]).map(([key, label]) => {
+            const metaCell = key === "Meta" || key === "MetaAI";
+            if (metaCell && key !== meta) return null;
             const row = services[key];
             const china = isYoutubeChina(key, row);
-            const tone = row?.status === "unlocked" ? "good" : row?.status === "blocked" ? "bad" : row?.status === "partial" ? "warn" : "neutral";
-            return <li key={key}>
-              <strong title={key === "AmazonPrimeVideo" ? "Amazon Prime Video" : undefined}>{key === "AmazonPrimeVideo" ? "AmazonPV" : label}</strong>
+            const status = row?.status ?? "unknown";
+            const tone = ["unlocked", "reachable"].includes(status) ? "good" : ["blocked", "restricted"].includes(status) ? "bad"
+              : ["partial", "challenge", "denied", "conditional", "rate-limited"].includes(status) ? "warn"
+              : ["region", "region-supported", "api-reachable"].includes(status) ? "info" : "neutral";
+            return <li key={metaCell ? "meta" : key} title={mediaTooltip(key, row)}>
+              {metaCell && both ? <strong><button type="button" className="crystal-meta-switch"
+                aria-label={`当前为 ${label}，切换至 ${showAI ? "Meta" : "Meta AI"}`}
+                onClick={event => { event.stopPropagation(); setShowAI(!showAI); }}>
+                {label}<ArrowLeftRight aria-hidden="true" />
+              </button></strong> : <strong title={key === "AmazonPrimeVideo" ? "Amazon Prime Video" : undefined}>
+                {key === "AmazonPrimeVideo" ? "AmazonPV" : label}
+              </strong>}
               <span className="crystal-diagnostic-badge" data-tone={tone} data-region-restriction={china ? "CN" : undefined}>
-                {china ? "中国 CN" : row ? mediaStatuses[row.status] : "暂无"}
+                {china ? "中国 CN" : row ? mediaStatuses[row.status] : "未知"}
               </span>
               {!china && (row?.region || row?.mode) && <span className="crystal-unlock-tags">
                 {row.region && <span>{row.region}</span>}
@@ -154,6 +188,7 @@ export const CrystalNetwork = memo(function CrystalNetwork({ uuid, ping, denseVi
         <section id={panelId} className="crystal-panel crystal-diagnostic" aria-label="IP能力" hidden={!expanded}>
           <header className="crystal-diagnostic-header">
             <h3>IP能力</h3>
+            {ip && <IpIdentity snapshot={ip[family]} />}
             <div className="crystal-family-tabs" role="group" aria-label="IP能力地址族">
               {FAMILIES.map(value => <button key={value} type="button" aria-pressed={family === value} onClick={() => select(value)}>IPv{value}</button>)}
             </div>

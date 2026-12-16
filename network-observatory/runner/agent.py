@@ -34,7 +34,7 @@ CONFIG_PATH = Path("/etc/blackwhite-network-observatory/agent.json")
 SERVICE_NAME = "blackwhite-network-observatory-agent.service"
 SERVICE_DIR = Path("/usr/local/libexec/blackwhite-network-observatory")
 INIT_DIR = Path("/etc/init.d")
-RUNNER_VERSION = "1.15.5"
+RUNNER_VERSION = "1.18.0"
 RUN_INSTANCE = uuid.uuid4().hex
 POLL_SECONDS = 15
 REQUEST_TIMEOUT = 25
@@ -263,6 +263,9 @@ def heartbeat(config, stop):
                 observations["missingDiagnosticTools"] = missing
                 if not missing:
                     features.extend(native.HOME_DIAGNOSTIC_OPERATIONS)
+                    features.append("browser-check")
+                    if native.browser_path():
+                        features.append("browser-ready")
                 observations["trafficReset"] = traffic_cycle()
             response = api_request(config, "heartbeat", method="POST", body={"version": RUNNER_VERSION, "instanceId": RUN_INSTANCE, "tools": [x for x in ("curl", "nexttrace", "traceroute", "mtr", "iperf3", "openssl", "nping") if shutil.which(x)], "authScheme": native.auth_scheme(), "features": features, "activeJobIds": list(dict.fromkeys(active)), **observations})
             if "activeJobIds" in response:

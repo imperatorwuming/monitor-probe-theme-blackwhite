@@ -23,6 +23,8 @@
 
 安装标准主题后即可使用 Monitor 原生延迟与丢包数据。要运行三网双栈路线和测速、IP 质量、流媒体解锁、BGP/RPKI、完整 TcpQuality / NodeQuality 测评或定时检测，请部署 [BlackWhite 网络观测服务](network-observatory/README.md)。启用接入后，检测计划、测量点、路线与测速详情、公开摘要、逐轮检查、分享和高清报告附件均在主题中操作。
 
+晶透卡片展示双栈 IP 的注册地和使用地，以及流媒体和 AI 服务的分层检测依据。管理员可按 VPS 启用 Claude 与 Meta AI 的浏览器复核。
+
 扩展服务和测量端安装包随 Release 单独发布。主题的原生安装、实时状态、历史指标和公开权限仍由 Monitor Hub 管理。
 
 ## 数据口径

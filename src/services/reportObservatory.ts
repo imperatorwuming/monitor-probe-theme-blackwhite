@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { dbIpScoreSchema, diagnosticModules, ipProvidersSchema, mediaEvidenceSchema, mediaServicesSchema, riskScoresSchema, type DiagnosticSection } from "./homeDiagnostics";
+import { dbIpScoreSchema, diagnosticModules, ipLocationSchema, ipProvidersSchema, mediaEvidenceSchema, mediaServicesSchema, riskScoresSchema, type DiagnosticSection } from "./homeDiagnostics";
 
 export const reportModules = [
   "routes",
@@ -215,6 +215,7 @@ const measurementDataSchema = z
     providers: ipProvidersSchema.optional().catch(undefined),
     riskScores: riskScoresSchema.optional().catch(undefined),
     ipMode: z.enum(["full", "lite"]).optional(),
+    ipLocation: ipLocationSchema.optional().catch(undefined),
     dbIpScore: dbIpScoreSchema.optional().catch(undefined),
     services: mediaServicesSchema.optional().catch(undefined),
     mediaEvidence: mediaEvidenceSchema.optional().catch(undefined),
@@ -384,6 +385,8 @@ const catalogSchema = capabilitiesSchema.extend({
     "media-unlock": z.boolean().optional(),
   }).default({}),
   ipCapabilityExpanded: z.boolean().default(true),
+  browserCheckNodes: z.array(z.string()).default([]),
+  browserCheckSupport: z.record(z.string(), z.boolean()).default({}),
   homeSpeedDisplay: z.boolean().default(true),
   homeSpeedShowDetails: z.boolean().default(false),
   revision: z.number(),
@@ -552,6 +555,8 @@ export const publishHomeRoutes = (nodeUuids: string[], revision: number, display
 
 export const rebuildHomeRoutes = () => request("/home-routes/rebuild", "POST", {});
 export const publishHomeSpeeds = (nodeUuids: string[], revision: number, display: boolean, showDetails?: boolean) => request("/home-speeds", "PUT", { nodeUuids, revision, display, showDetails });
+export const saveBrowserChecks = (nodeUuids: string[], revision: number) =>
+  request("/browser-check", "PUT", { nodeUuids, revision });
 export const publishHomeDiagnostics = (section: DiagnosticSection, nodeUuids: string[], revision: number, display?: boolean, ipCapabilityExpanded?: boolean) =>
   request("/home-diagnostics", "PUT", { section, nodeUuids, revision, display, ipCapabilityExpanded });
 export const rebuildHomeSpeeds = () => request("/home-speeds/rebuild", "POST", {});

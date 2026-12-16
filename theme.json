@@ -2,7 +2,7 @@
   "name": "BlackWhite",
   "short": "blackwhite",
   "description": "极简探针的节点监控、资产统计、延迟分析与报告工作台",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "",
   "url": "https://github.com/imperatorwuming/monitor-probe-theme-blackwhite",
   "config": [
